@@ -9,7 +9,131 @@ math: true
 
 # Wannagame Freshman 2026 - Reverse Engineering 
 
-Writeup's author: Lương Công Tiến Sơn - 25521594 - UIT-B4dWr1t3.G00dByt3
+Writeup's author: Lương Công Tiến Sơn - 25521594
+
+Team: UIT-B4dWr1t3.G00dByt3
+
+---
+
+## gdb is free bro !!
+
+Author: `devobass`, `vtnam`
+
+### Description
+
+do you know how to use gdb ?
+
+### Artfact(s)
+
+[Here](https://github.com/RobinVA-UIT/robinva-uit.github.io/tree/main/assets/artifacts/WannagameFreshman2026/rev/gdb_is_free_bro)
+
+### Tool(s) used:
+
+- Ghidra
+
+- GDB (with pwndbg plugin)
+
+### Analysis
+
+We need to enter our flag first:
+
+![prompt](/assets/img/CTF_tournament/WannagameFreshman2026/gdb_1.jpg)
+
+Let's jump into `compare` function:
+
+![compare](/assets/img/CTF_tournament/WannagameFreshman2026/gdb_2.jpg)
+
+Rewrite the function:
+
+```c
+
+undefined4 compare(undefined8 flag_arr,char *input)
+{
+	size_t len = strlen(input);
+
+	if(len == 0x33){
+		for(int i = 0; i < 0x34; ++i){
+			char c = decrypt_at_offset(flag_arr, i);
+
+			if(c != input[i]){
+				return 1;
+			}
+		}
+	}
+	else return 1;
+
+	return 0;
+}
+```
+
+Our input string must have the length of 0x33 = 51 bytes.
+
+It takes a character returned from `decrypt_at_offset`, then compare to ours.
+
+=> Our goal is to set a breakpoint where this function returns.
+
+Have a look at its assembly code:
+
+```asm
+00101b57 48 8b 7d f0     MOV        RDI,qword ptr [RBP + local_18]
+00101b5b 48 8b 75 e0     MOV        RSI,qword ptr [RBP + local_28]
+00101b5f e8 0c f6        CALL       decrypt_at_offset                                undefined decrypt_at_offset()
+         ff ff
+00101b64 88 45 df        MOV        byte ptr [RBP + local_29],AL
+
+```
+
+The return value will be set in `$rax` (x64), so we break right after the `CALL` command, at 0x00101b64. However, the program seems to
+read only `$al` (the lowest 1-byte part of `$rax`), we do not need to read `$rax`, but only `$al`
+
+To debug and set breakpoint, we need to know the base address of the binary on Ghidra and on RAM (using pwndbg).
+
+- Ghidra:
+
+![base_ghidra](/assets/img/CTF_tournament/WannagameFreshman2026/gdb_4.jpg)
+
+The base address in Ghidra is 0x100000.
+
+- RAM:
+
+![base_pwndbg](/assets/img/CTF_tournament/WannagameFreshman2026/gdb_3.jpg)
+
+The base adddress on RAM is 0x555555554000 
+
+Calculate the offset from the command to the base in Ghidra:
+
+$$0x00101b64 - 0x100000 = 0x1b64$$
+
+So the command address on RAM will be:
+
+$$0x555555554000 + 0x1b64 = 0x555555555b64$$
+
+Enter this in pwndbg:
+
+```bash
+pwndbg> b*0x555555555b64
+```
+
+Enter `c` (continue). Then, when the program asks you to enter the flag, enter a bunch of random characters, as long as it has 51 bytes of length.
+
+![gdb_break1](/assets/img/CTF_tournament/WannagameFreshman2026/gdb_5.jpg)
+
+After the debugger breaks, read `$al` using `printf "%c\n", $al`:
+
+![read_al1](/assets/img/CTF_tournament/WannagameFreshman2026/gdb_6.jpg)
+
+Enter `c` again. If your character at `i` is correct, the checking loop continues; else, it breaks. 
+
+After each loop, use `printf "%c\n", $al` to read the next character of the flag.
+Keep doing it until you complete the flag.
+
+### Result
+
+![gdb_res](/assets/img/CTF_tournament/WannagameFreshman2026/gdb_flag.jpg)
+
+![gdb_submit](/assets/img/CTF_tournament/WannagameFreshman2026/gdb_submit.jpg)
+
+---
 
 ## EzRev
 
@@ -22,6 +146,12 @@ Download the challenge at /chall and submit your answer at /submit. A tick is 30
 ### Artifact(s)
 
 [Here](https://github.com/RobinVA-UIT/robinva-uit.github.io/tree/main/assets/artifacts/WannagameFreshman2026/rev/ezrev)
+
+### Tool(s) used:
+
+- Ghidra
+
+- curl
 
 ### Analysis
 

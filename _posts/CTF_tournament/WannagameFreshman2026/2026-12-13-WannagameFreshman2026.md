@@ -822,4 +822,6 @@ curl -o chall <ip:port>/chall; curl -X POST <ip:port>/submit -d "$(./script.py .
 
 ### Result
 
-![flag](/assets/img/CTF_tournament/WannagameFreshman2026/ezrev_flag.jpg)
+![ezrev_flag](/assets/img/CTF_tournament/WannagameFreshman2026/ezrev_flag.jpg)
+
+![ezrev_submit](/assets/img/CTF_tournament/WannagameFreshman2026/ezrev_submit.jpg)

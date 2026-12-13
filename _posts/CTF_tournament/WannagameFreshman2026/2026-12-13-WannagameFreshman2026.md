@@ -140,7 +140,7 @@ $$Y = \log_{2}{32} = 5$$
 |    `num3`  | b7 | b6 | b5 | b4 | b3 | b2 | b1 | b0 |
 |    `num3 << 5` | b2 | b1 | b0 | 0 | 0 | 0 | 0 | 0 |
 |   `num3 >> 3`  | 0 | 0 | 0 | b7 | b6 | b5 | b4 | b3 |
-| `num3 << 5 | num3 >> 3` | b2 | b1 | b0 | b7 | b6 | b5 | b4 | b3 |
+| `num3 << 5 OR num3 >> 3` | b2 | b1 | b0 | b7 | b6 | b5 | b4 | b3 |
 
 This is Rotate Left 5 (ROL 5) instruction.
 

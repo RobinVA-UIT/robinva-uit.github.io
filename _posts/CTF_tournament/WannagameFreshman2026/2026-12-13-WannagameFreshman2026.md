@@ -396,7 +396,7 @@ Have a look and these pics:
 
 ![gnu_2](/assets/img/CTF_tournament/WannagameFreshman2026/ezrev_30.jpg)
 
-Right down of the end of `ops` is something called `__GNU_EH_FRAME_HDR`. Based on this information, we can know if we reach the end of `ops` or not.
+Right down of the end of `ops` of each binary is something called `__GNU_EH_FRAME_HDR`. Based on this information, we can know if we reach the end of `ops` or not.
 
 ### Concluding overview and solution path
 

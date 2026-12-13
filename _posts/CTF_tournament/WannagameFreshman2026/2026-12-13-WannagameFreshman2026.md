@@ -15,6 +15,215 @@ Team: UIT-B4dWr1t3.G00dByt3
 
 ---
 
+## Very_easy_bit_logic
+
+Author: `Kotoha`
+
+### Description
+
+In the kingdom of eternal night, love is not always TRUE. Sometimes, you just need to XOR the right heart.
+
+### Artifact(s)
+
+[Here](https://github.com/RobinVA-UIT/robinva-uit.github.io/tree/main/assets/artifacts/WannagameFreshman2026/rev/very_ez_bit_logic)
+
+### Tool(s) used
+
+- Ghidra
+
+### Analysis
+
+The program asks us to enter the flag, then the function named `verify_flag` will check if ours is correct or not:
+
+![prompt_veryez](/assets/img/CTF_tournament/WannagameFreshman2026/veryez_1.jpg)
+
+Inside this function, we can see that the length of our input must be exactly 0x1f = 31 bytes; else, `verify_flag` returns 0 and our attempt fails.
+
+![veryez_verify](/assets/img/CTF_tournament/WannagameFreshman2026/veryez_2.jpg)
+
+```c
+undefined8 verify_flag(char *input_str)
+{
+	int len = strlen(input_str);
+
+	if(len != 0x1f) return 0;
+
+	for(int i = 0; i < 0x1f; ++i){
+		char c = quantum_entropy_layer(input_str[i], i);
+
+		if(c != ENCRYPTED_BLOB[i]) return 0;
+	}
+
+	return 1;
+}
+```
+
+Each character of our flag is encoded via `quantum_entropy_layer` function, then compared to `ENCRYPTED_BLOB`. 
+
+Here is what `ENCRYPTED_BLOB` looks like:
+
+![encrypted_blob](/assets/img/CTF_tournament/WannagameFreshman2026/veryez_3.jpg)
+
+An array of 31 characters, matching the size needed for the input.
+
+Regarding `quantum_entropy_layer`, there's a lot of operations going on there:
+
+![quantum](/assets/img/CTF_tournament/WannagameFreshman2026/veryez_4.jpg)
+
+`mba_xor_3` is just a [XOR function](https://en.wikipedia.org/wiki/Exclusive_or#:~:text=F-,Equivalences%2C%20elimination%2C%20and%20introduction,-edit), after all:
+
+![mba_xor_3](/assets/img/CTF_tournament/WannagameFreshman2026/veryez_5.jpg)
+
+Below is how I rewrite `quantum_entropy_layer`:
+
+```c
+undefined1 quantum_entropy_layer(char c, uint i)
+{
+	uint8_t num1 = (uint8_t)(i << 3) ^ (uint8_t)i * 'E' + 0x1fU; //U = Unsigned
+
+	uint8_t num2 = c ^ num1;	// Stage 4
+
+	// Stage 3
+	num2 = num2 >> 5 | num2 * '\b';
+
+	uint8_t num3;
+	
+	if((i * (i + 1)) & 1 == 0){
+		num3 = (uint8_t)(num2 + 0x5a);
+	}
+	else{
+		num3 = (uint8_t)(~num2 ^ (i * 0xd & 0xff));
+	}
+	//End stage 3
+
+	// Stage 2
+	num3 += 0xa6U;
+	uint8_t num4 = (uint8_t)((num3 * ' ' | num3 >> 3 ) ^ MASTERKEY[i & 3]);
+	// End stage 2
+
+	uint8_t enc = num4 ^ num1; //Stage 1
+
+	return enc;
+}
+```
+
+Our goal is to recover every single original character `c` of the flag, starting from what `ENCRYPTED_BLOB` has.
+
+Let a character in the initial `ENCRYPTED_BLOB` be `enc`:
+
+#### Stage 1 - recover `num4`
+
+`enc = num4 ^ num1` => `num4 = enc ^ num1`, according to [this property](https://en.wikipedia.org/wiki/Exclusive_or#:~:text=function%20is%20linear.-,Involution,-%3A). 
+
+#### Stage 2 - Recover `num3`
+
+`i & 3`'s value varies between 0 and 3, so maybe we can consider `MASTERKEY` as an array consisting of 4 values, for now.
+
+![MASTER](/assets/img/CTF_tournament/WannagameFreshman2026/veryez_6.jpg)
+
+Let `(num3 * ' ' | num3 >> 3 )` be `X`, we have:
+
+`num4 = X ^ MASTERKEY[i & 3]` => `X = num4 ^ MASTERKEY[i & 3]`
+
+`X` = `(num3 * ' ' | num3 >> 3 )` = `(num3 * 32 | num3 >> 3 )`
+
+Every left/right bit shift will multiply/divide the number by 2. In this case, `num3`is multiplied by `32`. Multiplication is left shift; let `Y` be the number of times performing shift:
+
+$$Y = \log_{2}{32} = 5$$
+
+=> `X` =  `(num3 << 5 | num3 >> 3 )`
+
+`num3` has 8 bit in total. Suppose the bit layout of `num3` is [b7, b6, b5, b4, b3, b2, b1, b0].
+
+|  Operation | 7 | 6 | 5 | 4 | 3 | 2 | 1 | 0 |
+|------------|---|---|---|---|---|---|---|---|
+|    `num3`  | b7 | b6 | b5 | b4 | b3 | b2 | b1 | b0 |
+|    `num3 << 5` | b2 | b1 | b0 | 0 | 0 | 0 | 0 | 0 |
+|   `num3 >> 3`  | 0 | 0 | 0 | b7 | b6 | b5 | b4 | b3 |
+| `num3 << 5 | num3 >> 3` | b2 | b1 | b0 | b7 | b6 | b5 | b4 | b3 |
+
+This is Rotate Left 5 (ROL 5) instruction.
+
+=> `num3` = `X ROR 5` = `(X >> 5 | X << 3 )`
+
+Above this ROL instruction, `num3` is added 0xa6:
+`num3 += 0xa6U` => `num3_original -= 0xa6`
+
+#### Stage 3 - recover `num2`
+
+There are two branches of condition:
+
+##### (i * (i + 1)) & 1 == 0
+
+`num2 = num3 - 0x5a`
+
+##### i * (i + 1) & 1 != 0
+
+`num2 = ~(num3 ^ (i * 0xd & 0xff))`
+
+Before this if-else, `num2` was being `ROR`-ed by 5:
+
+`num2`= `num2_original >> 5 | num2_original * '\b';` = `num2_original >> 5 | num2_original << 3;`
+
+=> `num2_original` = `num2 ROL 5` = `num2 << 5 | num2 >> 3`
+
+#### Stage 4 - recover `c`
+
+`uint8_t num2 = c ^ num1;` => `c = num2 ^ num1`
+
+### Script
+
+```cpp
+#include <cstdint>
+#include <iostream>
+
+using namespace std;
+
+int XOR(int a, int b) { return a ^ b; }
+
+int main() {
+    const uint8_t ENCRYPTED_BLOB[31] = {
+        0x44, 0x06, 0x39, 0x25, 0x66, 0x5a, 0x2b, 0x07, 0x7c, 0x42, 0x31,
+        0x36, 0x67, 0x40, 0x2b, 0x05, 0x7a, 0x50, 0x2a, 0x1d, 0x4c, 0x41,
+        0x23, 0x05, 0x76, 0x59, 0x36, 0x00, 0x7d, 0x52, 0x3f};
+
+    uint8_t master_key[4] = {0x13, 0x37, 0x42, 0x69};
+
+    for (int i = 0; i < 31; ++i) {
+        uint8_t num1 = (uint8_t)((i << 3) ^ (char)i * 'E' + 0x1f);
+
+        uint8_t num4 = num1 ^ ENCRYPTED_BLOB[i];
+
+        uint8_t X = (uint8_t)(num4 ^ master_key[i & 3]);
+
+        uint8_t num3 = (uint8_t)(X >> 5 | X << 3);
+
+        num3 = (uint8_t)(num3 - 0xa6);
+
+        uint8_t num2;
+        if (((i * (i + 1)) & 1) == 0) {
+            num2 = (uint8_t)(num3 - 0x5a);
+        } else {
+            num2 = ~(uint8_t)(num3 ^ (i * 0xd & 0xff));
+        }
+
+        num2 = (uint8_t)(num2 << 5 | num2 >> 3);
+
+        cout << (char)(num2 ^ num1);
+    }
+
+    return 0;
+}
+```
+
+### Result
+
+![flag_veryez](/assets/img/CTF_tournament/WannagameFreshman2026/veryez_flag.jpg)
+
+![submit_veryez](/assets/img/CTF_tournament/WannagameFreshman2026/veryez_submit.jpg)
+
+---
+
 ## gdb is free bro !!
 
 Author: `devobass`, `vtnam`
@@ -27,7 +236,7 @@ do you know how to use gdb ?
 
 [Here](https://github.com/RobinVA-UIT/robinva-uit.github.io/tree/main/assets/artifacts/WannagameFreshman2026/rev/gdb_is_free_bro)
 
-### Tool(s) used:
+### Tool(s) used
 
 - Ghidra
 
@@ -35,7 +244,7 @@ do you know how to use gdb ?
 
 ### Analysis
 
-We need to enter our flag first:
+Once again, we need to enter our flag first:
 
 ![prompt](/assets/img/CTF_tournament/WannagameFreshman2026/gdb_1.jpg)
 
@@ -147,7 +356,7 @@ Download the challenge at /chall and submit your answer at /submit. A tick is 30
 
 [Here](https://github.com/RobinVA-UIT/robinva-uit.github.io/tree/main/assets/artifacts/WannagameFreshman2026/rev/ezrev)
 
-### Tool(s) used:
+### Tool(s) used
 
 - Ghidra
 

@@ -21,7 +21,7 @@ Download the challenge at /chall and submit your answer at /submit. A tick is 30
 
 ### Artifact(s)
 
-[Here]()
+[Here](https://github.com/RobinVA-UIT/robinva-uit.github.io/tree/main/assets/artifacts/WannagameFreshman2026/rev/ezrev)
 
 ### Analysis
 

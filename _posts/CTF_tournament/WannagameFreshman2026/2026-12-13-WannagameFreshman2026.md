@@ -147,7 +147,7 @@ This is Rotate Left 5 (ROL 5) instruction.
 => `num3` = `X ROR 5` = `(X >> 5 | X << 3 )`
 
 Above this ROL instruction, `num3` is added 0xa6:
-`num3 += 0xa6U` => `num3_original -= 0xa6`
+`num3 += 0xa6U` => `num3_original = num3 - 0xa6`
 
 #### Stage 3 - recover `num2`
 

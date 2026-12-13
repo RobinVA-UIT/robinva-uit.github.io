@@ -13,6 +13,8 @@ Writeup's author: Lương Công Tiến Sơn - 25521594
 
 Team: UIT-B4dWr1t3.G00dByt3
 
+> Note cho các anh WannaW1n: Writeup dự thi hạng mục WU hay nhất của em là bài `Very_easy_bit_logic` và `EzRev`
+
 ---
 
 ## Very_easy_bit_logic
